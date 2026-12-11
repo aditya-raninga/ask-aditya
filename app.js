@@ -25,23 +25,101 @@ function renderStories(){const s=stories[state.story];setContent('<div class="pa
 function renderTimeline(){setContent('<button class="back-link" id="back">Back to my experience</button><h2>My career.<br><em>Across different contexts.</em></h2><div class="answer-history">'+timeline.map(([title,date])=>'<div class="story-body" style="margin-bottom:22px"><h3 style="font-size:17px">'+escapeHTML(title)+'</h3><div class="story-date">'+escapeHTML(date)+'</div></div>').join('')+'</div>');$('#back').onclick=renderStories;}
 function renderFit(){setContent('<div class="panel-kicker">MY IMPACT</div><h2>What can I deliver <em>for your team?</em></h2><p>I’ve led a $12M platform rollout for 2,500+ users and teams of 30+ specialists. Choose what matters to you to see the scale, the people involved, and the results.</p><div class="skill-chips">'+priorities.map((p,i)=>'<button data-priority="'+i+'" aria-pressed="'+state.selected.has(i)+'">'+p.name+'</button>').join('')+'</div><button class="primary" id="build-fit">Show me the results</button><div id="fit-result"></div><p class="welcome-note">Have a specific role in mind? <a href="mailto:raningaaditya@gmail.com">Let’s talk about it.</a></p>');document.querySelectorAll('[data-priority]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.priority);state.selected.has(i)?state.selected.delete(i):state.selected.add(i);b.setAttribute('aria-pressed',String(state.selected.has(i)));$('#fit-result').replaceChildren()});$('#build-fit').onclick=()=>{if(!state.selected.size){toast('Pick at least one priority, and let’s explore the connection.');return;}const chosen=[...state.selected].map(i=>priorities[i]);$('#fit-result').innerHTML='<div class="fit-result"><h3>Where I’ve delivered</h3>'+chosen.map(p=>'<p><strong>'+p.name+':</strong> '+escapeHTML(p.evidence)+'</p>').join('')+'</div>';};}
 function renderTopic(id){const t=topics.find(t=>t.id===id);setContent('<button class="back-link" id="back">Back to exploring</button><h2>'+escapeHTML(t.label.replace(/\?$/,''))+'.</h2><div class="answer-history"><p>'+escapeHTML(t.answer).replace(/\n\n/g,'</p><p>')+'</p></div><div class="actions"><button class="primary" id="followup">Ask me another question</button><button class="secondary" id="connect">Let’s discuss an opportunity</button></div>');$('#back').onclick=()=>nav(state.view);$('#followup').onclick=()=>nav('ask');$('#connect').onclick=()=>location.href='mailto:raningaaditya@gmail.com';}
-function renderAsk(){setContent('<div class="panel-kicker">LET’S GET INTO IT</div><h2>What would you<br>like to <em>ask me?</em></h2><div class="answer-history" id="history"></div><div class="choices" id="preset-questions">'+['ai','leadership','education','governance'].map(id=>{const t=topics.find(t=>t.id===id);return '<button data-topic="'+id+'">'+escapeHTML(t.label)+'</button>'}).join('')+'</div><form id="question-form"><label class="field-label" for="question">Ask about my experience</label><div class="question-row"><input id="question" maxlength="1200" autocomplete="off" placeholder="Could you take over a delayed rollout?"><button class="primary" type="submit">Ask</button></div></form>');renderHistory();document.querySelectorAll('[data-topic]').forEach(b=>b.onclick=()=>{const t=topics.find(t=>t.id===b.dataset.topic);answer(t.label,t)});$('#question-form').onsubmit=e=>{e.preventDefault();const input=$('#question');const question=input.value.trim();if(question){answer(question);input.value='';input.focus()}};}
-function renderHistory(){const el=$('#history');el.replaceChildren();for(const item of state.history){const article=document.createElement('article');const q=document.createElement('div');q.className='qa-user';q.textContent=item.question;const p=document.createElement('p');p.textContent=item.answer;article.append(q,p);el.append(article)}if(state.history.length){$('#preset-questions').style.display='none';el.scrollTop=el.scrollHeight}}
-async function answer(question, topic) {
-  const previous = state.history.at(-1);
-  const reply = profileReply(question, previous, topic);
-  const item = {question, ...reply};
+let generating = false;
+
+function renderAsk() {
+  setContent(`
+    <h2>Hi, I’m <em>Adi.</em></h2>
+    <p>Want to know a bit about me? Ask about my experience, or tell me about a project you need someone to lead.</p>
+    <div class="answer-history" id="history" role="log" aria-label="Conversation"></div>
+    <form id="question-form">
+      <label class="field-label" for="question">Ask me a question</label>
+      <div class="question-row"><input id="question" maxlength="1200" autocomplete="off" placeholder="Could you lead a healthcare project?"><button class="primary" type="submit">Ask</button></div>
+    </form>
+    <div class="ai-controls"><p id="ai-status"></p><button class="secondary" id="ai-control" hidden></button></div>
+    <div class="choices" id="preset-questions"></div>`);
+  const presets = ['Can you lead a healthcare project?', 'How did you go from contract to full-time at RBC?', 'Tell me about your largest program.'];
+  for (const question of presets) {
+    const button = document.createElement('button');
+    button.textContent = question;
+    button.onclick = () => answer(question);
+    $('#preset-questions').append(button);
+  }
+  $('#ai-control').onclick = () => {
+    if (chatEngine.mode === 'loading') chatEngine.stop('Download paused. Guided Q&A is ready.');
+    else chatEngine.load();
+  };
+  $('#question-form').onsubmit = e => {
+    e.preventDefault();
+    const input = $('#question');
+    if (input.value.trim() && !generating) {
+      const question = input.value.trim();
+      input.value = '';
+      answer(question);
+      input.focus();
+    }
+  };
+  renderHistory();
+  updateChatControls();
+}
+
+function updateChatControls() {
+  if (!$('#ai-status')) return;
+  $('#ai-status').textContent = chatEngine.status;
+  const control = $('#ai-control');
+  control.hidden = !['optional','loading'].includes(chatEngine.mode);
+  control.textContent = chatEngine.mode === 'loading' ? 'Cancel download' : 'Enable AI chat';
+  $('#question-form button').disabled = generating;
+  $('#preset-questions').querySelectorAll('button').forEach(button => button.disabled = generating);
+}
+
+function renderHistory() {
+  const el = $('#history');
+  if (!el) return;
+  el.replaceChildren();
+  for (const item of state.history) {
+    const article = document.createElement('article');
+    const q = document.createElement('div');
+    q.className = 'qa-user';
+    q.textContent = item.question;
+    const label = document.createElement('small');
+    label.textContent = item.label;
+    const p = document.createElement('p');
+    p.textContent = item.answer;
+    article.append(q,label,p);
+    el.append(article);
+  }
+  $('#preset-questions').hidden = Boolean(state.history.length);
+  el.scrollTop = el.scrollHeight;
+}
+
+async function answer(question) {
+  if (generating) return;
+  const reply = profileReply(question, state.history.at(-1));
+  const ai = ['ready','native'].includes(chatEngine.mode);
+  const messages = ai && modelMessages(question,state.history);
+  const item = {...reply, question, label:ai ? 'On-device AI' : 'Guided Q&A', answer:ai ? 'Thinking…' : reply.answer};
   state.history.push(item);
   state.history = state.history.slice(-20);
   renderHistory();
-  if (topic) return;
-  const refined = await localModelReply(question, previous, reply);
-  if (refined && state.history.includes(item)) {
-    item.answer = refined;
-    if (document.querySelector('#history')) renderHistory();
+  if (!ai) return;
+  generating = true;
+  updateChatControls();
+  try {
+    const result = await chatEngine.generate(messages);
+    item.answer = result?.trim().replace(/\u2014/g, ', ') || reply.answer;
+    if (!result?.trim()) item.label = 'Guided Q&A';
+  } catch {
+    item.answer = reply.answer;
+    item.label = 'Guided Q&A';
+  } finally {
+    generating = false;
+    renderHistory();
+    updateChatControls();
   }
 }
 function reset(){state.started=false;state.story=0;state.selected.clear();state.history=[];nav('meet');}
 $('#restart').onclick=reset;$('.brand').onclick=e=>{e.preventDefault();reset()};document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>nav(b.dataset.view));
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');const portrait=$('#avatar');$('#avatar-space').addEventListener('pointermove',e=>{if(reducedMotion.matches||e.pointerType==='touch')return;const r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/r.width;const y=(e.clientY-r.top-r.height/2)/r.height;portrait.style.setProperty('--tilt-x',(x*5).toFixed(2)+'deg');portrait.style.setProperty('--tilt-y',(-y*4).toFixed(2)+'deg')},{passive:true});$('#avatar-space').addEventListener('pointerleave',()=>{portrait.style.setProperty('--tilt-x','0deg');portrait.style.setProperty('--tilt-y','0deg')});
-nav('meet');
+nav(location.hash === '#meet' ? 'meet' : 'ask');
+chatEngine.check();
