@@ -1,7 +1,7 @@
 'use strict';
 
-// Filled with the deployed Worker URL before publication.
-const chatEndpoint = '';
+// Public endpoint. Cloudflare credentials stay outside the website.
+const chatEndpoint = 'https://ask-aditya-chat.aditya-raninga.workers.dev';
 const chatEngine = {
   mode:'ready',
   status:'Ask me about my experience or a project you’re planning.',
