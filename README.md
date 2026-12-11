@@ -1,9 +1,7 @@
 # Meet Adi
 
-Aditya Raninga’s interactive professional profile.
+Aditya Raninga’s interactive professional profile, hosted on GitHub Pages.
 
-A static HTML, CSS, and JavaScript website with a photo portrait, career stories, guided team-fit exploration, prepared resume answers, and a downloadable resume. No API keys, server-side functions, paid dependencies, or analytics.
+Hosted AI chat is implemented in cloudflare/. The site calls the deployed Worker, which supplies resume context to Cloudflare Workers AI. Deployment requires the owner's Cloudflare account on the Free plan.
 
-Hosted on GitHub Pages from the root of the main branch.
-
-For local preview, run `python3 -m http.server 3000` in this directory.
+The site includes a portrait, career stories, leadership results, and a downloadable resume.

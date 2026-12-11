@@ -36,7 +36,7 @@ function renderAsk() {
       <label class="field-label" for="question">Ask me a question</label>
       <div class="question-row"><input id="question" maxlength="1200" autocomplete="off" placeholder="Could you lead a healthcare project?"><button class="primary" type="submit">Ask</button></div>
     </form>
-    <div class="ai-controls"><p id="ai-status"></p><button class="secondary" id="ai-control" hidden></button></div>
+    <div class="ai-controls"><p id="ai-status"></p></div>
     <div class="choices" id="preset-questions"></div>`);
   const presets = ['Can you lead a healthcare project?', 'How did you go from contract to full-time at RBC?', 'Tell me about your largest program.'];
   for (const question of presets) {
@@ -45,10 +45,6 @@ function renderAsk() {
     button.onclick = () => answer(question);
     $('#preset-questions').append(button);
   }
-  $('#ai-control').onclick = () => {
-    if (chatEngine.mode === 'loading') chatEngine.stop('Download paused. Guided Q&A is ready.');
-    else chatEngine.load();
-  };
   $('#question-form').onsubmit = e => {
     e.preventDefault();
     const input = $('#question');
@@ -66,9 +62,6 @@ function renderAsk() {
 function updateChatControls() {
   if (!$('#ai-status')) return;
   $('#ai-status').textContent = chatEngine.status;
-  const control = $('#ai-control');
-  control.hidden = !['optional','loading'].includes(chatEngine.mode);
-  control.textContent = chatEngine.mode === 'loading' ? 'Cancel download' : 'Enable AI chat';
   $('#question-form button').disabled = generating;
   $('#preset-questions').querySelectorAll('button').forEach(button => button.disabled = generating);
 }
@@ -95,27 +88,19 @@ function renderHistory() {
 
 async function answer(question) {
   if (generating) return;
-  const reply = profileReply(question, state.history.at(-1));
-  const ai = ['ready','native'].includes(chatEngine.mode);
-  const example = ai && relevantExample(question,state.history);
-  // Ground project-fit answers in one verified result. Factual lookups use the full career record.
-  const project = example && !reply.company && !reply.topic && reply.example === example.id ? example : null;
-  const messages = ai && modelMessages(question,state.history,project);
-  const item = {...reply, question, label:ai ? 'On-device AI' : 'Guided Q&A', answer:ai ? 'Thinking…' : reply.answer};
+  const messages = modelMessages(question,state.history);
+  const item = {question,label:'Adi',answer:'Thinking…'};
   state.history.push(item);
   state.history = state.history.slice(-20);
   renderHistory();
-  if (!ai) return;
   generating = true;
   updateChatControls();
   try {
     const result = await chatEngine.generate(messages);
-    const clean = result?.trim().replace(/\u2014/g, ', ');
-    item.answer = project && clean ? projectAnswer(question,project,clean) : clean || reply.answer;
-    if (!result?.trim()) item.label = 'Guided Q&A';
-  } catch {
-    item.answer = reply.answer;
-    item.label = 'Guided Q&A';
+    item.answer = result.trim().replace(/\u2014/g, ', ');
+  } catch (error) {
+    item.answer = error.name === 'TimeoutError' ? 'That took longer than expected. Please ask again.' : error.message;
+    item.label = 'Chat status';
   } finally {
     generating = false;
     renderHistory();
