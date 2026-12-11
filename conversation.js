@@ -68,7 +68,21 @@ function profileReply(question, previous, preset) {
   return {answer:'What would success look like on your project? Give me a detail such as the rollout, the team, or the business result you need, and I’ll connect it to a specific example from my work.'};
 }
 
-function modelMessages(question, history) {
+function relevantExample(question, history) {
+  const direct = examples.find(e => e.terms.test(question));
+  if (direct) return direct;
+  if (/^(what if|what about|and |how would|what would|tell me more)/i.test(question)) {
+    return examples.find(e => e.id === history.at(-1)?.example);
+  }
+}
+
+function modelMessages(question, history, example) {
+  if (example) {
+    return [
+      {role:'system', content:'You write the next sentence for Aditya Raninga. His verified project example will already appear above your sentence. Write only a practical future action for this visitor’s project in first person, beginning with "I would". Use the visitor’s project type and priorities. Never recount past work, names of former clients, numbers, or credentials.'},
+      {role:'user', content:JSON.stringify({earlierQuestion:history.at(-1)?.question, currentQuestion:question, verifiedExample:example.proof, possibleApproach:example.plan})}
+    ];
+  }
   const career = stories.map(s => s.company + ': ' + s.description + ' ' + s.outcome);
   const education = topics.find(t => t.id === 'education').answer;
   const instructions = [
@@ -86,4 +100,12 @@ function modelMessages(question, history) {
   }
   messages.push({role:'user', content:question});
   return messages;
+}
+
+function projectAnswer(question, example, generatedPlan) {
+  const sentences = (generatedPlan || '').trim().split(/(?<=[.!?])\s+/);
+  const plan = sentences.filter(s => /^I(?: would|’d|'d| will|’ll|'ll)\b/i.test(s)
+    && !/\b(led|managed|achieved|delivered|coordinated|RBC|Amuree|Cactus|Northern Commerce|SaaScend)\b|[$%]/i.test(s)).slice(0,2).join(' ');
+  const opening = /^(can|could|would|will|is|are)\b/i.test(question.trim()) ? 'Yes. ' : '';
+  return opening + example.proof + ' ' + (plan || example.plan);
 }

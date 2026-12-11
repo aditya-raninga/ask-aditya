@@ -97,7 +97,10 @@ async function answer(question) {
   if (generating) return;
   const reply = profileReply(question, state.history.at(-1));
   const ai = ['ready','native'].includes(chatEngine.mode);
-  const messages = ai && modelMessages(question,state.history);
+  const example = ai && relevantExample(question,state.history);
+  // Ground project-fit answers in one verified result. Factual lookups use the full career record.
+  const project = example && !reply.company && !reply.topic && reply.example === example.id ? example : null;
+  const messages = ai && modelMessages(question,state.history,project);
   const item = {...reply, question, label:ai ? 'On-device AI' : 'Guided Q&A', answer:ai ? 'Thinking…' : reply.answer};
   state.history.push(item);
   state.history = state.history.slice(-20);
@@ -107,7 +110,8 @@ async function answer(question) {
   updateChatControls();
   try {
     const result = await chatEngine.generate(messages);
-    item.answer = result?.trim().replace(/\u2014/g, ', ') || reply.answer;
+    const clean = result?.trim().replace(/\u2014/g, ', ');
+    item.answer = project && clean ? projectAnswer(question,project,clean) : clean || reply.answer;
     if (!result?.trim()) item.label = 'Guided Q&A';
   } catch {
     item.answer = reply.answer;
