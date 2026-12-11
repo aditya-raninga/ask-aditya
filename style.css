@@ -6,3 +6,23 @@
 .ai-controls p {overflow-wrap:anywhere;margin:0 0 8px}
 #preset-questions[hidden], #ai-control[hidden] {display:none}
 .answer-history article p {white-space:pre-line}
+
+#contact-dialog {
+  width:min(530px,calc(100% - 32px));
+  max-height:calc(100svh - 32px);
+  overflow:auto;
+  padding:28px;
+  background:#151d2c;
+  color:var(--ink);
+  border:1px solid #63718c;
+  border-radius:18px;
+}
+#contact-dialog::backdrop {background:#030712ba}
+#contact-dialog h2 {font-size:30px;line-height:1.2;margin:10px 0}
+#contact-dialog p {color:var(--muted);line-height:1.6}
+#contact-dialog form {display:flex;justify-content:flex-end}
+#contact-dialog .actions {display:flex;flex-wrap:wrap;gap:12px}
+#contact-dialog a {display:inline-flex;align-items:center;text-decoration:none}
+#contact-email {width:100%;padding:12px;border:1px solid #63718c;border-radius:8px;background:#0d111b;color:var(--ink);font:inherit;font-size:16px}
+#copy-status {min-height:1.6em;margin-bottom:0}
+@media(max-width:400px){#contact-dialog{padding:20px}}

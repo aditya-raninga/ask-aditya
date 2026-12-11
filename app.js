@@ -24,7 +24,7 @@ setContent('<div class="panel-kicker">A LITTLE ABOUT ME</div><h2>I understand th
 function renderStories(){const s=stories[state.story];setContent('<div class="panel-kicker">MY EXPERIENCE</div><div class="story-tabs" aria-label="Choose an experience">'+stories.map((s,i)=>'<button data-story="'+i+'" aria-pressed="'+(i===state.story)+'">'+escapeHTML(s.company)+'</button>').join('')+'</div><div class="story-body"><div class="story-date">'+escapeHTML(s.date)+'</div><h3>'+escapeHTML(s.title)+'</h3><p>'+escapeHTML(s.description)+'</p><p>'+escapeHTML(s.outcome)+'</p></div><div class="story-tags">'+s.tags.map(t=>'<span>'+escapeHTML(t)+'</span>').join('')+'</div><div class="actions"><button class="primary" id="more-story">Tell me more</button><button class="secondary" id="next-story">Next experience</button></div><button class="back-link" id="timeline" style="margin:20px 0 0">Explore my full career timeline</button>');document.querySelectorAll('[data-story]').forEach(b=>b.onclick=()=>{state.story=Number(b.dataset.story);renderStories()});$('#next-story').onclick=()=>{state.story=(state.story+1)%stories.length;renderStories()};$('#more-story').onclick=()=>renderTopic(s.topic);$('#timeline').onclick=renderTimeline;}
 function renderTimeline(){setContent('<button class="back-link" id="back">Back to my experience</button><h2>My career.<br><em>Across different contexts.</em></h2><div class="answer-history">'+timeline.map(([title,date])=>'<div class="story-body" style="margin-bottom:22px"><h3 style="font-size:17px">'+escapeHTML(title)+'</h3><div class="story-date">'+escapeHTML(date)+'</div></div>').join('')+'</div>');$('#back').onclick=renderStories;}
 function renderFit(){setContent('<div class="panel-kicker">MY IMPACT</div><h2>What can I deliver <em>for your team?</em></h2><p>I’ve led a $12M platform rollout for 2,500+ users and teams of 30+ specialists. Choose what matters to you to see the scale, the people involved, and the results.</p><div class="skill-chips">'+priorities.map((p,i)=>'<button data-priority="'+i+'" aria-pressed="'+state.selected.has(i)+'">'+p.name+'</button>').join('')+'</div><button class="primary" id="build-fit">Show me the results</button><div id="fit-result"></div><p class="welcome-note">Have a specific role in mind? <a href="mailto:raningaaditya@gmail.com">Let’s talk about it.</a></p>');document.querySelectorAll('[data-priority]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.priority);state.selected.has(i)?state.selected.delete(i):state.selected.add(i);b.setAttribute('aria-pressed',String(state.selected.has(i)));$('#fit-result').replaceChildren()});$('#build-fit').onclick=()=>{if(!state.selected.size){toast('Pick at least one priority, and let’s explore the connection.');return;}const chosen=[...state.selected].map(i=>priorities[i]);$('#fit-result').innerHTML='<div class="fit-result"><h3>Where I’ve delivered</h3>'+chosen.map(p=>'<p><strong>'+p.name+':</strong> '+escapeHTML(p.evidence)+'</p>').join('')+'</div>';};}
-function renderTopic(id){const t=topics.find(t=>t.id===id);setContent('<button class="back-link" id="back">Back to exploring</button><h2>'+escapeHTML(t.label.replace(/\?$/,''))+'.</h2><div class="answer-history"><p>'+escapeHTML(t.answer).replace(/\n\n/g,'</p><p>')+'</p></div><div class="actions"><button class="primary" id="followup">Ask me another question</button><button class="secondary" id="connect">Let’s discuss an opportunity</button></div>');$('#back').onclick=()=>nav(state.view);$('#followup').onclick=()=>nav('ask');$('#connect').onclick=()=>location.href='mailto:raningaaditya@gmail.com';}
+function renderTopic(id){const t=topics.find(t=>t.id===id);setContent('<button class="back-link" id="back">Back to exploring</button><h2>'+escapeHTML(t.label.replace(/\?$/,''))+'.</h2><div class="answer-history"><p>'+escapeHTML(t.answer).replace(/\n\n/g,'</p><p>')+'</p></div><div class="actions"><button class="primary" id="followup">Ask me another question</button><button class="secondary" id="connect">Let’s discuss an opportunity</button></div>');$('#back').onclick=()=>nav(state.view);$('#followup').onclick=()=>nav('ask');$('#connect').onclick=showContact;}
 let generating = false;
 
 function renderAsk() {
@@ -112,3 +112,26 @@ $('#restart').onclick=reset;$('.brand').onclick=e=>{e.preventDefault();reset()};
 const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');const portrait=$('#avatar');$('#avatar-space').addEventListener('pointermove',e=>{if(reducedMotion.matches||e.pointerType==='touch')return;const r=e.currentTarget.getBoundingClientRect();const x=(e.clientX-r.left-r.width/2)/r.width;const y=(e.clientY-r.top-r.height/2)/r.height;portrait.style.setProperty('--tilt-x',(x*5).toFixed(2)+'deg');portrait.style.setProperty('--tilt-y',(-y*4).toFixed(2)+'deg')},{passive:true});$('#avatar-space').addEventListener('pointerleave',()=>{portrait.style.setProperty('--tilt-x','0deg');portrait.style.setProperty('--tilt-y','0deg')});
 nav(location.hash === '#meet' ? 'meet' : 'ask');
 chatEngine.check();
+
+function showContact() {
+  $('#copy-status').textContent = '';
+  $('#contact-dialog').showModal();
+}
+document.addEventListener('click', event => {
+  const emailLink = event.target.closest('a[href^="mailto:"]');
+  if (emailLink && !emailLink.closest('#contact-dialog')) {
+    event.preventDefault();
+    showContact();
+  }
+});
+$('#copy-email').onclick = async () => {
+  const field = $('#contact-email');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    $('#copy-status').textContent = 'Email address copied.';
+  } catch {
+    field.focus();
+    field.select();
+    $('#copy-status').textContent = 'Select and copy my email address above.';
+  }
+};
