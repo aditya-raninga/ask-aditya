@@ -1,4 +1,5 @@
 import {systemPrompt} from './profile.mjs';
+import {asksRbcChronology, rbcCareerAnswer} from './rbc-career.mjs';
 
 const allowedOrigin = 'https://aditya-raninga.github.io';
 const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
@@ -46,6 +47,12 @@ export default {
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const limit = await env.CHAT_LIMIT.limit({key:ip});
     if (!limit.success) return json({error:'Please wait a minute before asking another question.'},429);
+    if (/\brbc\b|royal bank/i.test(body.question)
+      && /why|reason|decid|motiv/i.test(body.question)
+      && /full[ -]?time|\bfte\b|permanent|offer|hir|convert/i.test(body.question)) {
+      return json({answer:rbcCareerAnswer + '\n\nFor the context behind the full-time offer, let’s discuss that directly at raningaaditya@gmail.com.'});
+    }
+    if (asksRbcChronology(body.question)) return json({answer:rbcCareerAnswer});
     const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
     const messages = [{role:'system',content:systemPrompt}];
     for (const turn of history) {
